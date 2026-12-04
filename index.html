@@ -18,7 +18,8 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:72px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+html{background:var(--bg)}
+body{margin:0;background:transparent;color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;letter-spacing:-.02em;line-height:1.08;margin:0;text-wrap:balance}
 h2{font-size:clamp(30px,4.4vw,48px)}
 h3{font-size:21px;line-height:1.2}
@@ -27,6 +28,7 @@ a{color:inherit}
 .band{padding-block:clamp(48px,7vw,104px);padding-left:max(5vw,18px,env(safe-area-inset-left,0px));padding-right:max(5vw,18px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1240px;margin:0 auto}
 .lede{font-size:17px;color:var(--mute);max-width:62ch;margin-top:16px}
+#mesh{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;color:light-dark(#2233ff,#8f9bff)}
 /* nav */
 nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--blue) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#fff}
 .nav{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:20px;padding:12px max(5vw,18px)}
@@ -65,7 +67,7 @@ nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--blue) 92
 .svc svg{width:46px;height:46px}
 .svc p{color:var(--mute);font-size:15px}
 /* venture */
-.vari{background:#fff;color:#0c0e1c;border-top:1px solid #e3e5f2}
+.vari{background:rgba(255,255,255,.72);color:#0c0e1c;border-top:1px solid #e3e5f2}
 .vgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;align-items:center}
 .vari .lede{color:#4a4f6a}
 .tag{display:inline-block;font-size:13px;font-weight:600;padding:6px 12px;border-radius:99px;background:rgba(18,191,211,.16);color:#6fe6f3;margin-bottom:18px}
@@ -112,7 +114,7 @@ nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--blue) 92
 @media(max-width:980px){}
 @media(max-width:600px){.fhead{grid-template-columns:minmax(0,1fr)}.logo{width:176px;height:84px;padding:14px;border-radius:16px}.logo img{max-height:46px}}
 /* quote */
-.qband{background:var(--soft)}
+.qband{background:color-mix(in srgb,var(--soft) 82%,transparent)}
 .big{margin:0 auto;max-width:1040px;position:relative;padding-top:56px}
 .big::before{content:"\201C";position:absolute;top:-30px;left:-6px;font:500 160px/1 "Space Grotesk";color:var(--coral)}
 .big blockquote{margin:0;font:500 clamp(28px,4.2vw,52px)/1.12 "Space Grotesk";letter-spacing:-.025em;text-wrap:balance}
@@ -127,7 +129,7 @@ nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--blue) 92
 .gv p{color:#4a4f6a;font-size:15px;margin-top:10px}
 /* credentials */
 .cred{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:40px}
-.cred article{border-radius:22px;padding:28px;background:var(--soft)}
+.cred article{border-radius:22px;padding:28px;background:color-mix(in srgb,var(--soft) 88%,transparent);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 .ci{display:inline-grid;place-items:center;min-width:52px;height:52px;padding:0 12px;border-radius:16px;background:var(--blue);color:#fff;font:600 17px "Space Grotesk";margin-bottom:18px}
 .cred article:nth-child(2) .ci{background:var(--coral)}
 .cred article:nth-child(3) .ci{background:#3d3068}
@@ -177,6 +179,7 @@ footer{background:#0b10a8;color:#c9cfff;font-size:14px;padding:22px max(5vw,18px
 </style>
 </head>
 <body>
+<canvas id="mesh" aria-hidden="true"></canvas>
 <nav><div class="nav">
   <a class="mark" href="#top"><i>SJ</i>Sanket Jack</a>
   <div class="links">
@@ -319,6 +322,41 @@ const tile=([n,f,b],h)=>`<div class="logo" style="background:${b}"${h?' aria-hid
 document.getElementById('logos').innerHTML=`<div class="rail">${logos.map(l=>tile(l)).join('')}${logos.map(l=>tile(l,1)).join('')}</div>`;
 
 
+
+// animated neural mesh behind the light sections
+{
+ const cv=document.getElementById('mesh'),cx=cv.getContext('2d');
+ const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ let W,H,dpr,pts=[],col='#2233ff',mx=-999,my=-999,run=true,id;
+ const setup=()=>{
+  dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
+  col=getComputedStyle(cv).color||'#2233ff';
+  const n=Math.min(90,Math.round(W*H/16000));let seed=11;const r=()=>(seed=seed*16807%2147483647)/2147483647;
+  pts=Array.from({length:n},()=>({x:r()*W,y:r()*H,vx:(r()-.5)*.28,vy:(r()-.5)*.28,s:r()*1.6+1,p:r()*6.28}));
+ };
+ const frame=t=>{
+  cx.clearRect(0,0,W,H);const L=W<600?110:150;
+  cx.strokeStyle=col;cx.fillStyle=col;
+  for(const a of pts){if(!still){a.x+=a.vx;a.y+=a.vy;if(a.x<-20)a.x=W+20;if(a.x>W+20)a.x=-20;if(a.y<-20)a.y=H+20;if(a.y>H+20)a.y=-20}}
+  for(let i=0;i<pts.length;i++){const a=pts[i];
+   for(let j=i+1;j<pts.length;j++){const b=pts[j],d=Math.hypot(a.x-b.x,a.y-b.y);
+    if(d<L){cx.globalAlpha=(1-d/L)*.16;cx.lineWidth=1;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke()}}
+   const dm=Math.hypot(a.x-mx,a.y-my);
+   if(dm<200){cx.globalAlpha=(1-dm/200)*.35;cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(mx,my);cx.stroke()}
+   cx.globalAlpha=.22+.18*Math.sin(t/900+a.p);cx.beginPath();cx.arc(a.x,a.y,a.s,0,6.283);cx.fill();
+  }
+  cx.globalAlpha=1;
+  if(!still&&run)id=requestAnimationFrame(frame);
+ };
+ setup();frame(0);
+ addEventListener('resize',()=>{setup();if(still)frame(0)});
+ addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY});
+ addEventListener('pointerleave',()=>{mx=my=-999});
+ document.addEventListener('visibilitychange',()=>{run=!document.hidden;if(run&&!still){cancelAnimationFrame(id);id=requestAnimationFrame(frame)}});
+ const mq=matchMedia('(prefers-color-scheme: dark)');mq.addEventListener?.('change',()=>{col=getComputedStyle(cv).color});
+ new MutationObserver(()=>{col=getComputedStyle(cv).color}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+}
 
 // hero network
 const svg=document.getElementById('net');
