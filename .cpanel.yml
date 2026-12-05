@@ -1,5 +1,0 @@
----
-deployment:
-  tasks:
-    - export DEPLOYPATH=$HOME/public_html/
-    - /bin/cp -R index.html book-cover.jpg favicon.svg favicon-32.png apple-touch-icon.png icon-512.png og-image.png site.webmanifest robots.txt sitemap.xml logos $DEPLOYPATH
